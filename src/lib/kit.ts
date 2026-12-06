@@ -1,6 +1,10 @@
-import { kitReferrer, readAttribution } from './attribution';
+import { readAttribution } from './attribution';
 
-const KIT_API_BASE = 'https://api.kit.com/v4';
+/**
+ * Browser side of the Kit signup. The Kit calls themselves run on the server
+ * (src/pages/api/subscribe.ts and tag.ts), which holds the API key; this file
+ * only posts the visitor's answers there.
+ */
 
 interface SubscribeParams {
   email: string;
@@ -9,77 +13,29 @@ interface SubscribeParams {
   formId?: number;
 }
 
-function getHeaders() {
-  const apiKey = import.meta.env.PUBLIC_KIT_API_KEY;
-  if (!apiKey || apiKey === 'your-kit-api-key-here') return null;
-  return {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    'X-Kit-Api-Key': apiKey,
-  };
-}
-
-export async function tagSubscriber(email: string, tagId: number): Promise<void> {
-  const headers = getHeaders();
-  if (!headers) {
-    console.warn('[Kit] No API key configured — skipping tag.');
-    return;
-  }
-
-  const response = await fetch(`${KIT_API_BASE}/tags/${tagId}/subscribers`, {
+async function post(path: string, body: Record<string, unknown>, failure: string): Promise<void> {
+  const response = await fetch(path, {
     method: 'POST',
-    headers,
-    body: JSON.stringify({ email_address: email }),
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null);
-    const message =
-      errorBody?.errors?.[0]?.message ||
-      errorBody?.message ||
-      `Tagging failed (${response.status})`;
-    throw new Error(message);
+    throw new Error(errorBody?.error || `${failure} (${response.status})`);
   }
 }
 
+export async function tagSubscriber(email: string, tagId: number): Promise<void> {
+  await post('/api/tag', { email, tagId }, 'Tagging failed');
+}
+
 export async function subscribeToKit({ email, firstName, fields, formId }: SubscribeParams): Promise<void> {
-  const headers = getHeaders();
-  if (!headers) {
-    console.warn('[Kit] No API key configured — skipping subscription.');
-    return;
-  }
-
-  // Create/update subscriber with custom fields
-  const subResponse = await fetch(`${KIT_API_BASE}/subscribers`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      email_address: email,
-      first_name: firstName,
-      state: 'active',
-      fields,
-    }),
-  });
-
-  if (!subResponse.ok) {
-    const errorBody = await subResponse.json().catch(() => null);
-    const message =
-      errorBody?.errors?.[0]?.message ||
-      errorBody?.message ||
-      `Subscription failed (${subResponse.status})`;
-    throw new Error(message);
-  }
-
-  // Add subscriber to form if specified. This is the only call where Kit
-  // records a source: the site the visitor arrived from (with any UTM tags),
-  // else this page.
-  if (formId) {
-    const page = window.location.origin + window.location.pathname;
-    const referrer = kitReferrer(readAttribution(), page) ?? page;
-    await fetch(`${KIT_API_BASE}/forms/${formId}/subscribers`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ email_address: email, referrer }),
-    });
-  }
+  // Where the visitor came from (lib/attribution.ts). The server turns it
+  // into the referrer Kit records on the form, else uses this page.
+  await post(
+    '/api/subscribe',
+    { email, firstName, fields, formId, attribution: readAttribution() },
+    'Subscription failed',
+  );
 }
