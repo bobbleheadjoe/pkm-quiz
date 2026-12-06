@@ -1,3 +1,5 @@
+import { kitReferrer, readAttribution } from './attribution';
+
 const KIT_API_BASE = 'https://api.kit.com/v4';
 
 interface SubscribeParams {
@@ -68,12 +70,16 @@ export async function subscribeToKit({ email, firstName, fields, formId }: Subsc
     throw new Error(message);
   }
 
-  // Add subscriber to form if specified
+  // Add subscriber to form if specified. This is the only call where Kit
+  // records a source: the site the visitor arrived from (with any UTM tags),
+  // else this page.
   if (formId) {
+    const page = window.location.origin + window.location.pathname;
+    const referrer = kitReferrer(readAttribution(), page) ?? page;
     await fetch(`${KIT_API_BASE}/forms/${formId}/subscribers`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ email_address: email }),
+      body: JSON.stringify({ email_address: email, referrer }),
     });
   }
 }

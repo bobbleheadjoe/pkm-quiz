@@ -1,4 +1,6 @@
 ---
+import { attributionInitScript } from '../lib/attribution';
+
 interface Props {
   title?: string;
   description?: string;
@@ -43,6 +45,9 @@ const {
         document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
+
+    <!-- Remember where the visitor came from, for Kit (lib/attribution.ts) -->
+    <script is:inline set:html={attributionInitScript} />
   </head>
   <body>
     <slot />
