@@ -48,6 +48,14 @@ const {
 
     <!-- Remember where the visitor came from, for Kit (lib/attribution.ts) -->
     <script is:inline set:html={attributionInitScript} />
+
+    <!-- Fathom counts page visits (no cookies), only on the live domain. -->
+    <script
+      is:inline
+      defer
+      src="https://cdn.usefathom.com/script.js"
+      data-site="YECZPVAK"
+      data-included-domains="profile.practicalpkm.com"></script>
   </head>
   <body>
     <slot />
